@@ -21,6 +21,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
+from .avatar import DEFAULT_AVATAR_FRAME, assemble_avatar_reel, generate_avatar_intro
 from .buffer_client import BufferClient
 from .config import PipelinePaths, default_target_date, format_slot_iso, parse_slots
 from .host import upload_video
@@ -214,6 +215,80 @@ def _cmd_host(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_avatar_reel(args: argparse.Namespace) -> int:
+    paths = PipelinePaths()
+    paths.ensure_dirs()
+    spec_path = Path(args.spec)
+    spec_data = json.loads(spec_path.read_text(encoding="utf-8"))
+    reel_name = args.name or next(iter(spec_data.keys()))
+    work_dir = paths.work_dir / f"avatar_{reel_name}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Render body + thumbnail
+    body_mp4 = render_spec_video(spec_path, reel_name, work_dir)
+    thumb_png = render_thumbnail(
+        title=args.title,
+        highlight=None if args.highlight == "-" else args.highlight,
+        out_png=paths.thumbs_dir / f"{reel_name}_avatar.png",
+        color=args.color,
+        out_dir=paths.out_dir,
+    )
+
+    # 2. Obtain or generate avatar intro clip
+    if args.intro:
+        avatar_mp4 = Path(args.intro)
+    else:
+        if not args.spoken_lines:
+            raise ValueError("Provide either --intro <video.mp4> or --spoken-lines '...'")
+        avatar_mp4 = generate_avatar_intro(
+            spoken_lines=args.spoken_lines,
+            out_mp4=work_dir / f"{reel_name}_omni_raw.mp4",
+            first_frame=Path(args.first_frame) if args.first_frame else DEFAULT_AVATAR_FRAME,
+            duration=args.duration,
+            resolution=args.resolution,
+            language_note=args.language,
+        )
+
+    # 3. Clean audio + stitch + bake 4-frame cover
+    out_cover = paths.out_dir / f"{reel_name}_avatar_cover.mp4"
+    assembled = assemble_avatar_reel(
+        avatar_mp4=avatar_mp4,
+        body_mp4=body_mp4,
+        thumb_png=thumb_png,
+        out_cover_mp4=out_cover,
+        work_dir=work_dir,
+    )
+
+    # 4. Run full QA
+    qa_result = run_qa(
+        video_path=assembled.cover_mp4,
+        thumb_path=thumb_png,
+        work_dir=work_dir / "qa",
+        run_vision=not args.no_vision,
+    )
+    print(
+        json.dumps(
+            {
+                "cover_mp4": str(assembled.cover_mp4),
+                "thumbnail_png": str(thumb_png),
+                "eye_contact_sheet": str(assembled.eye_contact_sheet_png),
+                "qa_contact_sheet": str(qa_result.contact_sheet_path),
+                "qa_passed": qa_result.passed,
+                "qa_summary": qa_result.summary,
+                "audio_stats": {
+                    "raw_snr_db": assembled.audio_stats.raw_snr_db,
+                    "clean_snr_db": assembled.audio_stats.clean_snr_db,
+                    "raw_pause_db": assembled.audio_stats.raw_pause_db,
+                    "clean_pause_db": assembled.audio_stats.clean_pause_db,
+                },
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0 if qa_result.passed else 1
+
+
 def _cmd_schedule(args: argparse.Namespace) -> int:
     target = _parse_date(args.date)
     scheduled_at = format_slot_iso(target, args.slot)
@@ -299,6 +374,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_hst.add_argument("--prefix", default="reels")
     p_hst.add_argument("--dry-run", action="store_true")
     p_hst.set_defaults(func=_cmd_host)
+
+    # avatar-reel
+    p_av = sub.add_parser(
+        "avatar-reel",
+        help="Generate (Gemini Omni) or polish an avatar intro, clean buzz, stitch onto spec, bake cover, and QA",
+    )
+    p_av.add_argument("--spec", required=True, help="Spec JSON for the motion-graphics body")
+    p_av.add_argument("--name", default=None)
+    p_av.add_argument("--title", required=True, help="Thumbnail title")
+    p_av.add_argument("--highlight", default="-", help="Thumbnail highlight words")
+    p_av.add_argument("--color", type=int, default=2, help="Thumbnail palette color 0-5")
+    p_av.add_argument("--intro", default=None, help="Existing avatar intro MP4 (skip Gemini generation)")
+    p_av.add_argument("--spoken-lines", default=None, help="Exact spoken lines for Gemini Omni 1.2 Flash")
+    p_av.add_argument("--first-frame", default=None, help="Override reference portrait image path")
+    p_av.add_argument("--duration", type=int, default=6, help="Avatar clip duration in seconds (3-15)")
+    p_av.add_argument("--resolution", default="1080p", choices=["720p", "1080p"])
+    p_av.add_argument("--language", default="American English", help="Voice/language description")
+    p_av.add_argument("--no-vision", action="store_true")
+    p_av.set_defaults(func=_cmd_avatar_reel)
 
     # schedule
     p_sch = sub.add_parser("schedule", help="Step 5b: Create a single Buffer scheduled draft")

@@ -1,0 +1,11 @@
+{
+  "superlatives_quiz": [
+    {"type": "hook", "args": ["Superlativos em inglês: você acerta?", "Superlativos"], "dur": 2.6},
+    {"type": "quiz", "args": ["(big) -EST ou THE MOST?", "the biggest", "city in Brazil"], "dur": 4.8},
+    {"type": "quiz", "args": ["(expensive) -EST ou THE MOST?", "the most", "expensive car"], "dur": 4.8},
+    {"type": "quiz", "args": ["(easy) -EST ou THE MOST?", "the easiest", "way to learn"], "dur": 4.8},
+    {"type": "quiz", "args": ["(good) -EST ou THE MOST?", "the best", "day of my life"], "dur": 4.8},
+    {"type": "rule", "args": [[["-EST", "palavras curtas (the biggest)"], ["THE MOST", "palavras longas (the most expensive)"]]], "dur": 4.0},
+    {"type": "end", "args": ["Quantas você acertou?", "Comenta de 0 a 4"], "dur": 3.0}
+  ]
+}

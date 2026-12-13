@@ -1,0 +1,87 @@
+name: Generate Avatar Reel (Gemini Omni 1.2 Flash)
+
+on:
+  workflow_dispatch:
+    inputs:
+      spec_path:
+        description: "Repo path to spec JSON (e.g. examples/spec_superlatives_quiz.json)"
+        required: true
+        default: "examples/spec_superlatives_quiz.json"
+      title:
+        description: "Thumbnail title (PT-BR, <= 6 words)"
+        required: true
+        default: "Superlativos em inglês: Teste rápido"
+      highlight:
+        description: "Highlight word(s) in thumbnail"
+        required: false
+        default: "Superlativos"
+      color:
+        description: "Palette color index (0-5)"
+        required: false
+        default: "2"
+      spoken_lines:
+        description: "Exact spoken lines for Chuck's Gemini avatar intro"
+        required: true
+        default: "Hey, Chuck here! Superlatives in English — E-S-T, or THE MOST? Let's test you!"
+      duration:
+        description: "Avatar intro duration in seconds (3-10)"
+        required: false
+        default: "6"
+
+jobs:
+  generate-avatar-reel:
+    runs-on: ubuntu-latest
+    env:
+      TZ: America/Sao_Paulo
+      REEL_SPEED: "0.85"
+      INTER_FONT_DIR: /usr/share/fonts/opentype/inter
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg and Inter OTF fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg curl unzip
+          if [ ! -f /usr/share/fonts/opentype/inter/Inter-Bold.otf ]; then
+            sudo mkdir -p /usr/share/fonts/opentype/inter
+            curl -fsSL -o /tmp/Inter-4.1.zip https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
+            sudo unzip -j -o /tmp/Inter-4.1.zip "extras/otf/Inter-*.otf" -d /usr/share/fonts/opentype/inter
+            rm -f /tmp/Inter-4.1.zip
+          fi
+
+      - name: Install Python dependencies + google-genai SDK
+        run: |
+          pip install -r requirements.txt
+          pip install -U "google-genai>=2.30.1"
+
+      - name: Generate avatar intro, clean audio, assemble Reel, and QA
+        run: |
+          python -m pipeline avatar-reel \
+            --spec "${{ inputs.spec_path }}" \
+            --title "${{ inputs.title }}" \
+            --highlight "${{ inputs.highlight }}" \
+            --color "${{ inputs.color }}" \
+            --spoken-lines "${{ inputs.spoken_lines }}" \
+            --duration "${{ inputs.duration }}"
+
+      - name: Upload finished Reel, eye-contact sheet, QA sheet, and audio checks
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: avatar-reel-${{ github.run_id }}
+          path: |
+            out/*_avatar_cover.mp4
+            thumbs/*_avatar.png
+            work/avatar_*/eye_contact_sheet.png
+            work/avatar_*/qa/*_contact_sheet.png
+            work/avatar_*/avatar_clean.wav
+            work/avatar_*/avatar_raw.wav
+          retention-days: 14
