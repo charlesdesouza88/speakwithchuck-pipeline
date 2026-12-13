@@ -19,10 +19,17 @@ TIMEZONE_NAME = "America/Sao_Paulo"
 SAO_PAULO_TZ = ZoneInfo(TIMEZONE_NAME)
 SAO_PAULO_UTC_OFFSET = "-03:00"
 
+
+def env_str(name: str, default: str = "") -> str:
+    """Return stripped env var value, falling back to default if unset or empty."""
+    val = os.environ.get(name)
+    return val.strip() if val and val.strip() else default
+
+
 # Buffer free-plan identifiers & guardrails
-BUFFER_ORG_ID = os.environ.get("BUFFER_ORG_ID", "6b06dbcefcfcd9b982ecdeca")
-BUFFER_IG_CHANNEL_ID = os.environ.get("BUFFER_IG_CHANNEL_ID", "6b06e93d8541f09ecb9d41b6")
-BUFFER_TT_CHANNEL_ID = os.environ.get("BUFFER_TT_CHANNEL_ID", "6b06e9738541f09ecb9d4330")
+BUFFER_ORG_ID = env_str("BUFFER_ORG_ID", "6b06dbcefcfcd9b982ecdeca")
+BUFFER_IG_CHANNEL_ID = env_str("BUFFER_IG_CHANNEL_ID", "6b06e93d8541f09ecb9d41b6")
+BUFFER_TT_CHANNEL_ID = env_str("BUFFER_TT_CHANNEL_ID", "6b06e9738541f09ecb9d4330")
 BUFFER_MAX_QUEUE_PER_CHANNEL = 10
 
 CHANNEL_IDS = {
@@ -35,12 +42,12 @@ AVATAR_BONUS_WEEKDAYS = {0, 2, 4}  # Monday, Wednesday, Friday
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 KIT_DIR = REPO_ROOT / "kit"
-DEFAULT_OUT_DIR = Path(os.environ.get("REELS_OUT", str(REPO_ROOT / "out")))
-DEFAULT_THUMBS_DIR = Path(os.environ.get("REELS_THUMBS", str(REPO_ROOT / "thumbs")))
-DEFAULT_WORK_DIR = Path(os.environ.get("REELS_WORK", str(REPO_ROOT / "work")))
+DEFAULT_OUT_DIR = Path(env_str("REELS_OUT", str(REPO_ROOT / "out")))
+DEFAULT_THUMBS_DIR = Path(env_str("REELS_THUMBS", str(REPO_ROOT / "thumbs")))
+DEFAULT_WORK_DIR = Path(env_str("REELS_WORK", str(REPO_ROOT / "work")))
 DATA_DIR = REPO_ROOT / "data"
-TOPICS_USED_PATH = Path(os.environ.get("TOPICS_USED_PATH", str(DATA_DIR / "topics_used.json")))
-CONTENT_LOG_PATH = Path(os.environ.get("CONTENT_LOG_PATH", str(REPO_ROOT / "content_log.md")))
+TOPICS_USED_PATH = Path(env_str("TOPICS_USED_PATH", str(DATA_DIR / "topics_used.json")))
+CONTENT_LOG_PATH = Path(env_str("CONTENT_LOG_PATH", str(REPO_ROOT / "content_log.md")))
 
 DEFAULT_SYSTEM_FONT_DIR = Path("/usr/share/fonts/opentype/inter")
 LOCAL_FONT_DIR = REPO_ROOT / "fonts" / "inter"

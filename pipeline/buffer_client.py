@@ -27,13 +27,14 @@ from .config import (
     BUFFER_TT_CHANNEL_ID,
     CHANNEL_IDS,
     SAO_PAULO_TZ,
+    env_str,
     format_slot_iso,
     retry_twice,
 )
 
 logger = logging.getLogger(__name__)
 
-BUFFER_GRAPHQL_URL = os.environ.get("BUFFER_GRAPHQL_URL", "https://api.buffer.com")
+BUFFER_GRAPHQL_URL = env_str("BUFFER_GRAPHQL_URL", "https://api.buffer.com")
 
 
 @dataclass(frozen=True)

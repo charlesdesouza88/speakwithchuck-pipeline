@@ -28,7 +28,7 @@ import numpy as np
 import requests
 from PIL import Image, ImageDraw, ImageFont
 
-from .config import retry_twice
+from .config import env_str, retry_twice
 from .plan import ReelPlan, validate_reel_plan
 
 logger = logging.getLogger(__name__)
@@ -316,8 +316,8 @@ def llm_vision_check(contact_sheet_path: Path, plan: ReelPlan | None = None) -> 
         prompt += f" Expected thumbnail title: {plan.thumbnail_title!r}, highlight: {plan.thumbnail_highlight!r}."
 
     if provider == "gemini":
-        api_key = os.environ["GEMINI_API_KEY"]
-        model = os.environ.get("QA_VISION_MODEL", "gemini-2.5-flash")
+        api_key = env_str("GEMINI_API_KEY")
+        model = env_str("QA_VISION_MODEL", "gemini-2.5-flash")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
         def _do() -> dict[str, Any]:
@@ -344,8 +344,8 @@ def llm_vision_check(contact_sheet_path: Path, plan: ReelPlan | None = None) -> 
         return retry_twice(_do, label="qa.vision.gemini")
 
     if provider == "anthropic":
-        api_key = os.environ["ANTHROPIC_API_KEY"]
-        model = os.environ.get("QA_VISION_MODEL", "claude-sonnet-4-20250514")
+        api_key = env_str("ANTHROPIC_API_KEY")
+        model = env_str("QA_VISION_MODEL", "claude-sonnet-4-20250514")
 
         def _do() -> dict[str, Any]:
             resp = requests.post(
@@ -382,8 +382,8 @@ def llm_vision_check(contact_sheet_path: Path, plan: ReelPlan | None = None) -> 
         return retry_twice(_do, label="qa.vision.anthropic")
 
     if provider == "openai":
-        api_key = os.environ["OPENAI_API_KEY"]
-        model = os.environ.get("QA_VISION_MODEL", "gpt-4o-mini")
+        api_key = env_str("OPENAI_API_KEY")
+        model = env_str("QA_VISION_MODEL", "gpt-4o-mini")
 
         def _do() -> dict[str, Any]:
             resp = requests.post(

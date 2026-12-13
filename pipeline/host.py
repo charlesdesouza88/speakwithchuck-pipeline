@@ -17,11 +17,11 @@ from pathlib import Path
 import boto3
 import requests
 
-from .config import BUFFER_ORG_ID, retry_twice
+from .config import BUFFER_ORG_ID, env_str, retry_twice
 
 logger = logging.getLogger(__name__)
 
-BUFFER_UPLOADS_URL = os.environ.get("BUFFER_UPLOADS_URL", "https://uploads.buffer.com/uploads")
+BUFFER_UPLOADS_URL = env_str("BUFFER_UPLOADS_URL", "https://uploads.buffer.com/uploads")
 
 
 @dataclass(frozen=True)
@@ -50,12 +50,12 @@ def _upload_s3_or_r2(local_path: Path, remote_key: str) -> HostUploadResult:
     bucket = os.environ.get("S3_BUCKET", "").strip()
     if not bucket:
         raise RuntimeError("S3_BUCKET is required for S3/R2 hosting.")
-    endpoint_url = os.environ.get("S3_ENDPOINT_URL", "").strip() or None
-    region = os.environ.get("S3_REGION", "auto" if endpoint_url else "us-east-1").strip()
-    access_key = os.environ.get("S3_ACCESS_KEY_ID") or os.environ.get("AWS_ACCESS_KEY_ID")
-    secret_key = os.environ.get("S3_SECRET_ACCESS_KEY") or os.environ.get("AWS_SECRET_ACCESS_KEY")
-    public_base = os.environ.get("S3_PUBLIC_BASE_URL", "").strip().rstrip("/")
-    acl = os.environ.get("S3_OBJECT_ACL", "").strip()  # e.g., "public-read" for S3; empty for R2
+    endpoint_url = env_str("S3_ENDPOINT_URL") or None
+    region = env_str("S3_REGION", "auto" if endpoint_url else "us-east-1")
+    access_key = env_str("S3_ACCESS_KEY_ID") or env_str("AWS_ACCESS_KEY_ID") or None
+    secret_key = env_str("S3_SECRET_ACCESS_KEY") or env_str("AWS_SECRET_ACCESS_KEY") or None
+    public_base = env_str("S3_PUBLIC_BASE_URL").rstrip("/")
+    acl = env_str("S3_OBJECT_ACL")  # e.g., "public-read" for S3; empty for R2
 
     client = boto3.client(
         "s3",
@@ -149,7 +149,7 @@ def _upload_buffer_tus(local_path: Path) -> HostUploadResult:
     api_key = os.environ.get("BUFFER_API_KEY", "").strip()
     if not api_key:
         raise RuntimeError("BUFFER_API_KEY is required for Buffer TUS upload.")
-    org_id = os.environ.get("BUFFER_ORG_ID", BUFFER_ORG_ID).strip()
+    org_id = env_str("BUFFER_ORG_ID", BUFFER_ORG_ID)
     size = local_path.stat().st_size
 
     fname_b64 = base64.b64encode(local_path.name.encode("utf-8")).decode("ascii")
@@ -204,9 +204,7 @@ def upload_video(
     remote_key = f"{remote_prefix.strip('/')}/{path.name}"
 
     if dry_run:
-        base = os.environ.get(
-            "S3_PUBLIC_BASE_URL", "https://media.speakwithchuck.example"
-        ).rstrip("/")
+        base = env_str("S3_PUBLIC_BASE_URL", "https://media.speakwithchuck.example").rstrip("/")
         return HostUploadResult(
             backend="dry_run",
             local_path=str(path),

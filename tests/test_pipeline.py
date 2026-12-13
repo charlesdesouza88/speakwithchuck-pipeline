@@ -21,6 +21,7 @@ from pipeline.config import (
     BUFFER_TT_CHANNEL_ID,
     ExternalCallError,
     PipelinePaths,
+    env_str,
     format_slot_iso,
     parse_slots,
     retry_twice,
@@ -52,6 +53,15 @@ def test_retry_twice_stops_after_two_attempts() -> None:
 
     assert calls["n"] == 2
     assert exc_info.value.attempts == 2
+
+
+def test_env_str_falls_back_on_empty_string(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("LLM_MODEL", "")
+    assert env_str("LLM_MODEL", "gemini-2.5-flash") == "gemini-2.5-flash"
+    monkeypatch.setenv("LLM_MODEL", "   ")
+    assert env_str("LLM_MODEL", "gemini-2.5-flash") == "gemini-2.5-flash"
+    monkeypatch.setenv("LLM_MODEL", "gemini-2.5-pro")
+    assert env_str("LLM_MODEL", "gemini-2.5-flash") == "gemini-2.5-pro"
 
 
 def test_format_slot_iso_and_parse_slots() -> None:

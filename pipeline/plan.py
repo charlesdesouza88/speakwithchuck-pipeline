@@ -25,7 +25,7 @@ from typing import Any
 import requests
 
 from .buffer_client import BufferPost, SlotAssignment
-from .config import AVATAR_BONUS_WEEKDAYS, retry_twice
+from .config import AVATAR_BONUS_WEEKDAYS, env_str, retry_twice
 from .log import load_topics_used
 
 logger = logging.getLogger(__name__)
@@ -693,8 +693,8 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
         raise RuntimeError("No LLM API key set (GEMINI_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY).")
 
     if provider == "gemini":
-        api_key = os.environ["GEMINI_API_KEY"]
-        model = os.environ.get("LLM_MODEL", "gemini-2.5-flash")
+        api_key = env_str("GEMINI_API_KEY")
+        model = env_str("LLM_MODEL", "gemini-2.5-flash")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
         def _do_gemini() -> dict[str, Any]:
@@ -719,8 +719,8 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
         return retry_twice(_do_gemini, label=label)
 
     if provider == "anthropic":
-        api_key = os.environ["ANTHROPIC_API_KEY"]
-        model = os.environ.get("LLM_MODEL", "claude-sonnet-4-20250514")
+        api_key = env_str("ANTHROPIC_API_KEY")
+        model = env_str("LLM_MODEL", "claude-sonnet-4-20250514")
 
         def _do_anthropic() -> dict[str, Any]:
             resp = requests.post(
@@ -746,8 +746,8 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
         return retry_twice(_do_anthropic, label=label)
 
     if provider == "openai":
-        api_key = os.environ["OPENAI_API_KEY"]
-        model = os.environ.get("LLM_MODEL", "gpt-4o-mini")
+        api_key = env_str("OPENAI_API_KEY")
+        model = env_str("LLM_MODEL", "gpt-4o-mini")
 
         def _do_openai() -> dict[str, Any]:
             resp = requests.post(

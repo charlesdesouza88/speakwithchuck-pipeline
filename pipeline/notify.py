@@ -19,7 +19,7 @@ from typing import Any
 
 import requests
 
-from .config import retry_twice
+from .config import env_str, retry_twice
 
 logger = logging.getLogger(__name__)
 
@@ -59,12 +59,12 @@ def _send_email(
     body: str,
     attachments: list[Path],
 ) -> dict[str, Any]:
-    host = os.environ["SMTP_HOST"]
-    port = int(os.environ.get("SMTP_PORT", "587"))
-    user = os.environ.get("SMTP_USER", "")
-    password = os.environ.get("SMTP_PASSWORD", "")
-    to_addr = os.environ["NOTIFY_EMAIL_TO"]
-    from_addr = os.environ.get("NOTIFY_EMAIL_FROM", user or "noreply@speakwithchuck.local")
+    host = env_str("SMTP_HOST")
+    port = int(env_str("SMTP_PORT", "587"))
+    user = env_str("SMTP_USER")
+    password = env_str("SMTP_PASSWORD")
+    to_addr = env_str("NOTIFY_EMAIL_TO")
+    from_addr = env_str("NOTIFY_EMAIL_FROM", user or "noreply@speakwithchuck.local")
 
     msg = EmailMessage()
     msg["Subject"] = subject
