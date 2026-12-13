@@ -236,11 +236,11 @@ class GraphQLBufferBackend:
         query = """
         query ListChannelPosts($orgId: OrganizationId!, $channelIds: [ChannelId!], $status: [PostStatus!]) {
           posts(
+            first: 50
             input: {
               organizationId: $orgId
               filter: { channelIds: $channelIds, status: $status }
             }
-            first: 50
           ) {
             edges {
               node {
@@ -249,11 +249,7 @@ class GraphQLBufferBackend:
                 status
                 dueAt
                 sentAt
-                statistics {
-                  likes
-                  comments
-                  views
-                }
+                channelId
               }
             }
           }
@@ -296,12 +292,25 @@ class GraphQLBufferBackend:
           }
         }
         """
+        if video_url.startswith("buffer-asset://"):
+            asset_id = video_url.removeprefix("buffer-asset://")
+            assets_payload: Any = [
+                {
+                    "video": {
+                        "id": asset_id,
+                        "metadata": {"thumbnailOffset": 50},
+                    }
+                }
+            ]
+        else:
+            assets_payload = {"videos": [{"url": video_url}]}
+
         post_input: dict[str, Any] = {
             "channelId": channel_id,
             "text": text,
             "schedulingType": "automatic",
             "saveToDraft": True,
-            "assets": {"videos": [{"url": video_url}]},
+            "assets": assets_payload,
         }
         if method == "schedule_draft":
             post_input["mode"] = "customScheduled"

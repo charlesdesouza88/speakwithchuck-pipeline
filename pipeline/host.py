@@ -6,6 +6,7 @@ All external calls are guarded by `retry_twice`.
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import logging
 import os
@@ -16,9 +17,11 @@ from pathlib import Path
 import boto3
 import requests
 
-from .config import retry_twice
+from .config import BUFFER_ORG_ID, retry_twice
 
 logger = logging.getLogger(__name__)
+
+BUFFER_UPLOADS_URL = os.environ.get("BUFFER_UPLOADS_URL", "https://uploads.buffer.com/uploads")
 
 
 @dataclass(frozen=True)
@@ -137,13 +140,60 @@ def _upload_cloudinary(local_path: Path, remote_key: str) -> HostUploadResult:
     )
 
 
+def _upload_buffer_tus(local_path: Path) -> HostUploadResult:
+    """Upload MP4 directly to Buffer's TUS upload service (https://uploads.buffer.com/uploads).
+
+    Returns a `buffer-asset://<asset_id>` URI consumed by GraphQLBufferBackend.create_draft.
+    Requires BUFFER_API_KEY with `assets:write` scope (no separate S3/R2/Cloudinary needed).
+    """
+    api_key = os.environ.get("BUFFER_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError("BUFFER_API_KEY is required for Buffer TUS upload.")
+    org_id = os.environ.get("BUFFER_ORG_ID", BUFFER_ORG_ID).strip()
+    size = local_path.stat().st_size
+
+    fname_b64 = base64.b64encode(local_path.name.encode("utf-8")).decode("ascii")
+    org_b64 = base64.b64encode(org_id.encode("utf-8")).decode("ascii")
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Tus-Resumable": "1.0.0",
+        "Content-Type": "application/offset+octet-stream",
+        "Upload-Length": str(size),
+        "Upload-Metadata": f"filename {fname_b64},organizationId {org_b64}",
+    }
+
+    def _post() -> str:
+        with local_path.open("rb") as fh:
+            resp = requests.post(
+                BUFFER_UPLOADS_URL,
+                headers=headers,
+                data=fh,
+                timeout=180,
+            )
+        resp.raise_for_status()
+        data = resp.json()
+        asset_id = data.get("id")
+        if not asset_id:
+            raise RuntimeError(f"Buffer TUS upload returned no asset id: {data}")
+        return str(asset_id)
+
+    asset_id = retry_twice(_post, label=f"host.buffer_tus.upload.{local_path.name}")
+    return HostUploadResult(
+        backend="buffer_tus",
+        local_path=str(local_path),
+        public_url=f"buffer-asset://{asset_id}",
+        size_bytes=size,
+        verified=True,
+    )
+
+
 def upload_video(
     local_path: Path | str,
     *,
     remote_prefix: str = "reels",
     dry_run: bool = False,
 ) -> HostUploadResult:
-    """Upload a rendered `_cover.mp4` to public object storage and return its public GET URL."""
+    """Upload a rendered `_cover.mp4` to public storage (S3/R2, Cloudinary, or Buffer TUS)."""
     path = Path(local_path)
     if not path.is_file():
         raise FileNotFoundError(f"Video file not found for upload: {path}")
@@ -170,8 +220,10 @@ def upload_video(
         return _upload_s3_or_r2(path, remote_key)
     if backend == "cloudinary" or (not backend and os.environ.get("CLOUDINARY_CLOUD_NAME")):
         return _upload_cloudinary(path, remote_key)
+    if backend == "buffer_tus" or (not backend and os.environ.get("BUFFER_API_KEY")):
+        return _upload_buffer_tus(path)
 
     raise RuntimeError(
-        "No public video host configured. Set S3_BUCKET (+ S3_PUBLIC_BASE_URL for R2) "
-        "or CLOUDINARY_CLOUD_NAME/CLOUDINARY_API_KEY/CLOUDINARY_API_SECRET, or run with --dry-run."
+        "No video host configured. Set S3_BUCKET (+ S3_PUBLIC_BASE_URL for R2), "
+        "CLOUDINARY_*, or BUFFER_API_KEY (direct Buffer TUS upload), or run with --dry-run."
     )
