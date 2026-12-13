@@ -216,7 +216,10 @@ def generate_avatar_intro(
     from google import genai
     from google.genai import types
 
-    client = genai.Client(api_key=api_key, http_options=types.HttpOptions(timeout=timeout * 1000))
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(api_version="v1beta", timeout=timeout * 1000),
+    )
 
     logger.info("Uploading reference frame %s to Gemini Files API...", first_frame.name)
     uploaded = client.files.upload(file=str(first_frame))
