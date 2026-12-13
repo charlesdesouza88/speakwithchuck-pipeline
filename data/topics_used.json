@@ -157,6 +157,22 @@
       "format": "quiz",
       "keywords": ["in ou on", "in vs on", "christmas day"],
       "status": "queued"
+    },
+    {
+      "slug": "alternatives_merry_christmas",
+      "topic": "Alternatives to Merry Christmas",
+      "format": "phrase_list",
+      "keywords": ["merry christmas", "happy holidays", "season's greetings"],
+      "date": "2026-12-15",
+      "status": "drafted"
+    },
+    {
+      "slug": "false_friends_costume_fabric_novel",
+      "topic": "False friends: costume, fabric, novel",
+      "format": "reveal",
+      "keywords": ["costume", "fabric", "novel", "soap opera"],
+      "date": "2026-12-15",
+      "status": "drafted"
     }
   ]
 }

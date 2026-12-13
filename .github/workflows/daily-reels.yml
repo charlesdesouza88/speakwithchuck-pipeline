@@ -124,7 +124,10 @@ jobs:
         run: |
           git config user.name "speakwithchuck-bot"
           git config user.email "bot@speakwithchuck.local"
-          git add data/topics_used.json content_log.md
+          git add data/topics_used.json
+          if [ -f content_log.md ]; then
+            git add content_log.md
+          fi
           if ! git diff --cached --quiet; then
             git commit -m "chore(reels): update content log and used topics"
             git push
