@@ -694,7 +694,7 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
 
     if provider == "gemini":
         api_key = env_str("GEMINI_API_KEY")
-        model = env_str("LLM_MODEL", "gemini-2.5-flash")
+        model = env_str("LLM_MODEL", "gemini-3.8-flash")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
         def _do_gemini() -> dict[str, Any]:
@@ -720,7 +720,7 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
 
     if provider == "anthropic":
         api_key = env_str("ANTHROPIC_API_KEY")
-        model = env_str("LLM_MODEL", "claude-sonnet-4-20250514")
+        model = env_str("LLM_MODEL", "claude-sonnet-5-5")
 
         def _do_anthropic() -> dict[str, Any]:
             resp = requests.post(

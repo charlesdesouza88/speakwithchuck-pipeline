@@ -317,7 +317,7 @@ def llm_vision_check(contact_sheet_path: Path, plan: ReelPlan | None = None) -> 
 
     if provider == "gemini":
         api_key = env_str("GEMINI_API_KEY")
-        model = env_str("QA_VISION_MODEL", "gemini-2.5-flash")
+        model = env_str("QA_VISION_MODEL", "gemini-3.8-flash")
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
         def _do() -> dict[str, Any]:
@@ -345,7 +345,7 @@ def llm_vision_check(contact_sheet_path: Path, plan: ReelPlan | None = None) -> 
 
     if provider == "anthropic":
         api_key = env_str("ANTHROPIC_API_KEY")
-        model = env_str("QA_VISION_MODEL", "claude-sonnet-4-20250514")
+        model = env_str("QA_VISION_MODEL", "claude-sonnet-5-5")
 
         def _do() -> dict[str, Any]:
             resp = requests.post(
