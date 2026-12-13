@@ -153,6 +153,7 @@ class _FlakyScheduleDraftBackend:
         text: str,
         scheduled_at: str,
         method: str,
+        local_video_path: Path | None = None,
     ) -> dict[str, Any]:
         self.methods_called.append(method)
         if method == "schedule_draft":

@@ -188,6 +188,7 @@ class BufferBackend(Protocol):
         text: str,
         scheduled_at: str,
         method: str,
+        local_video_path: Path | None = None,
     ) -> dict[str, Any]: ...
 
 
@@ -271,6 +272,7 @@ class GraphQLBufferBackend:
         text: str,
         scheduled_at: str,
         method: str,
+        local_video_path: Path | None = None,
     ) -> dict[str, Any]:
         if method not in ("schedule_draft", "draft"):
             raise ValueError(f"Refusing non-draft method: {method!r}")
@@ -292,8 +294,16 @@ class GraphQLBufferBackend:
           }
         }
         """
+        asset_id: str | None = None
         if video_url.startswith("buffer-asset://"):
             asset_id = video_url.removeprefix("buffer-asset://")
+        elif local_video_path is not None and local_video_path.is_file():
+            from .host import _upload_buffer_tus
+
+            tus_res = _upload_buffer_tus(local_video_path)
+            asset_id = tus_res.public_url.removeprefix("buffer-asset://")
+
+        if asset_id:
             assets_payload: Any = [
                 {
                     "video": {
@@ -406,6 +416,7 @@ class ZapierWebhookBufferBackend:
         text: str,
         scheduled_at: str,
         method: str,
+        local_video_path: Path | None = None,
     ) -> dict[str, Any]:
         payload = build_zapier_payload(
             channel=channel,
@@ -458,6 +469,7 @@ class DryRunBufferBackend:
         text: str,
         scheduled_at: str,
         method: str,
+        local_video_path: Path | None = None,
     ) -> dict[str, Any]:
         payload = build_zapier_payload(
             channel=channel,
@@ -613,6 +625,7 @@ class BufferClient:
         text: str,
         scheduled_at: str,
         dry_run: bool = False,
+        local_video_path: Path | None = None,
     ) -> DraftReceipt:
         """Create a scheduled draft ('schedule_draft'), falling back to plain 'draft' on failure."""
         payload = build_zapier_payload(
@@ -641,6 +654,7 @@ class BufferClient:
                 text=text,
                 scheduled_at=scheduled_at,
                 method="schedule_draft",
+                local_video_path=local_video_path,
             )
             return DraftReceipt(
                 channel=channel,
@@ -672,6 +686,7 @@ class BufferClient:
                 text=text,
                 scheduled_at=scheduled_at,
                 method="draft",
+                local_video_path=local_video_path,
             )
             note = (
                 f"Fallback to plain draft because schedule_draft failed ({exc}). "

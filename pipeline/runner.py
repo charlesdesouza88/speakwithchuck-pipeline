@@ -265,6 +265,7 @@ def run_daily_pipeline(
                     text=current_plan.full_caption,
                     scheduled_at=current_plan.scheduled_at,
                     dry_run=dry_run,
+                    local_video_path=artifacts.cover_video_path,
                 )
                 receipts.append(rc)
 
