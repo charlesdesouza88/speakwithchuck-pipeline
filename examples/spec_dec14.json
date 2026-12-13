@@ -1,0 +1,18 @@
+{"dec14_idontknow": [
+ {"type":"hook","args":["Pare de dizer só \"I don't know\"","I don't know"],"dur":2.6},
+ {"type":"phrase","args":["I'm not sure.","não tenho certeza",null],"dur":3.2},
+ {"type":"phrase","args":["No idea!","nem ideia",null],"dur":3.2},
+ {"type":"phrase","args":["I have no clue.","não faço a menor ideia",null],"dur":3.2},
+ {"type":"phrase","args":["Beats me!","sei lá","bem informal"],"dur":3.2},
+ {"type":"phrase","args":["Let me check.","deixa eu ver",null],"dur":3.2},
+ {"type":"end","args":["Salva pra não esquecer!","Uma frase nova por dia"],"dur":3.0}
+],
+"dec14_in_on": [
+ {"type":"hook","args":["IN ou ON? 90% erra","IN ou ON?"],"dur":2.6},
+ {"type":"quiz","args":["IN ou ON?","on","Monday"],"dur":4.8},
+ {"type":"quiz","args":["IN ou ON?","in","December"],"dur":4.8},
+ {"type":"quiz","args":["IN ou ON?","on","Christmas Day"],"dur":4.8},
+ {"type":"quiz","args":["IN ou ON?","in","the morning"],"dur":4.8},
+ {"type":"rule","args":[[["ON","dias e datas"],["IN","meses, anos e partes do dia"]]],"dur":4.0},
+ {"type":"end","args":["Quantas você acertou?","Comenta de 0 a 4"],"dur":3.0}
+]}

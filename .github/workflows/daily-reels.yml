@@ -1,0 +1,131 @@
+name: Daily @speakwithchuck Reels Pipeline
+
+on:
+  schedule:
+    # 08:40 America/Sao_Paulo (UTC-3, no DST) = 11:40 UTC daily
+    - cron: "40 11 * * *"
+  workflow_dispatch:
+    inputs:
+      date:
+        description: "Target date YYYY-MM-DD (leave blank for today + 2 in Sao Paulo)"
+        required: false
+        default: ""
+      slots:
+        description: "Optional comma-separated HH:MM slots (e.g. 12:00,13:45,15:30,17:15,19:00 for catch-up)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Run in dry-run mode (render & QA only, do not upload or create Buffer drafts)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: speakwithchuck-daily-reels
+  cancel-in-progress: false
+
+jobs:
+  daily-reels:
+    runs-on: ubuntu-latest
+    env:
+      TZ: America/Sao_Paulo
+      REEL_SPEED: "0.85"
+      INTER_FONT_DIR: /usr/share/fonts/opentype/inter
+      # LLM provider (set at least one secret)
+      LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+      LLM_MODEL: ${{ vars.LLM_MODEL }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+      # Buffer (set BUFFER_API_KEY OR ZAPIER_BUFFER_CREATE_WEBHOOK)
+      BUFFER_BACKEND: ${{ vars.BUFFER_BACKEND }}
+      BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+      BUFFER_ORG_ID: ${{ vars.BUFFER_ORG_ID }}
+      BUFFER_IG_CHANNEL_ID: ${{ vars.BUFFER_IG_CHANNEL_ID }}
+      BUFFER_TT_CHANNEL_ID: ${{ vars.BUFFER_TT_CHANNEL_ID }}
+      ZAPIER_BUFFER_CREATE_WEBHOOK: ${{ secrets.ZAPIER_BUFFER_CREATE_WEBHOOK }}
+      ZAPIER_BUFFER_READ_WEBHOOK: ${{ secrets.ZAPIER_BUFFER_READ_WEBHOOK }}
+      ZAPIER_WEBHOOK_SECRET: ${{ secrets.ZAPIER_WEBHOOK_SECRET }}
+      # Public MP4 host (S3/R2 or Cloudinary)
+      HOST_BACKEND: ${{ vars.HOST_BACKEND }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
+      S3_REGION: ${{ secrets.S3_REGION }}
+      S3_ACCESS_KEY_ID: ${{ secrets.S3_ACCESS_KEY_ID }}
+      S3_SECRET_ACCESS_KEY: ${{ secrets.S3_SECRET_ACCESS_KEY }}
+      S3_PUBLIC_BASE_URL: ${{ secrets.S3_PUBLIC_BASE_URL }}
+      CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+      CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+      CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+      # Notifications (Telegram or SMTP Email)
+      NOTIFY_BACKEND: ${{ vars.NOTIFY_BACKEND }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      NOTIFY_EMAIL_FROM: ${{ secrets.NOTIFY_EMAIL_FROM }}
+      NOTIFY_EMAIL_TO: ${{ secrets.NOTIFY_EMAIL_TO }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ffmpeg and Inter OTF fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg curl unzip
+          if [ ! -f /usr/share/fonts/opentype/inter/Inter-Bold.otf ]; then
+            sudo mkdir -p /usr/share/fonts/opentype/inter
+            curl -fsSL -o /tmp/Inter-4.1.zip https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip
+            sudo unzip -j -o /tmp/Inter-4.1.zip "extras/otf/Inter-*.otf" -d /usr/share/fonts/opentype/inter
+            rm -f /tmp/Inter-4.1.zip
+          fi
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run @speakwithchuck daily pipeline
+        run: |
+          ARGS=("run")
+          if [ -n "${{ inputs.date }}" ]; then
+            ARGS+=("--date" "${{ inputs.date }}")
+          fi
+          if [ -n "${{ inputs.slots }}" ]; then
+            ARGS+=("--slots" "${{ inputs.slots }}")
+          fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            ARGS+=("--dry-run")
+          fi
+          python -m pipeline "${ARGS[@]}"
+
+      - name: Upload QA contact sheets & thumbnails
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reels-qa-${{ github.run_id }}
+          path: |
+            thumbs/*.png
+            work/**/qa/*_contact_sheet.png
+            work/**/run_report.json
+          retention-days: 14
+
+      - name: Commit updated topics_used.json and content_log.md
+        if: ${{ inputs.dry_run != true }}
+        run: |
+          git config user.name "speakwithchuck-bot"
+          git config user.email "bot@speakwithchuck.local"
+          git add data/topics_used.json content_log.md
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(reels): update content log and used topics"
+            git push
+          fi

@@ -1,0 +1,162 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-13T11:05:00-03:00",
+  "topics": [
+    {
+      "slug": "im_agree",
+      "topic": "I'm agree (common mistake)",
+      "format": "reveal",
+      "keywords": ["i'm agree", "i agree"],
+      "status": "posted"
+    },
+    {
+      "slug": "ways_to_say_tired",
+      "topic": "Ways to say tired (alternatives to I'm tired)",
+      "format": "phrase_list",
+      "keywords": ["i'm tired", "exhausted", "worn out", "i'm beat", "drained", "running on empty"],
+      "status": "posted",
+      "stats": {"likes": 15, "comments": 2}
+    },
+    {
+      "slug": "actually_vs_atualmente",
+      "topic": "actually vs atualmente",
+      "format": "reveal",
+      "keywords": ["actually", "atualmente", "currently"],
+      "status": "posted"
+    },
+    {
+      "slug": "false_friends_pretend_push_parents",
+      "topic": "False friends: pretend, push, parents",
+      "format": "reveal",
+      "keywords": ["pretend", "push", "parents"],
+      "status": "posted",
+      "stats": {"likes": 10, "comments": 1}
+    },
+    {
+      "slug": "false_friends_library_college_exquisite",
+      "topic": "False friends: library, college, exquisite",
+      "format": "reveal",
+      "keywords": ["library", "college", "exquisite"],
+      "status": "posted",
+      "stats": {"likes": 8, "comments": 0}
+    },
+    {
+      "slug": "false_friends_realize_eventually_lunch",
+      "topic": "False friends: realize, eventually, lunch",
+      "format": "reveal",
+      "keywords": ["realize", "eventually", "lunch"],
+      "status": "posted",
+      "stats": {"likes": 3, "comments": 0}
+    },
+    {
+      "slug": "what_are_you_up_to_weekend",
+      "topic": "What are you up to this weekend?",
+      "format": "phrase_list",
+      "keywords": ["what are you up to", "weekend"],
+      "status": "posted"
+    },
+    {
+      "slug": "make_vs_do_quiz",
+      "topic": "Make vs do quiz",
+      "format": "quiz",
+      "keywords": ["make ou do", "make vs do", "a mistake", "your homework"],
+      "status": "posted",
+      "stats": {"likes": 12, "comments": 2}
+    },
+    {
+      "slug": "pronunciation_comfortable_vegetable_wednesday",
+      "topic": "Pronunciation: comfortable, vegetable, Wednesday",
+      "format": "reveal",
+      "keywords": ["comfortable", "vegetable", "wednesday"],
+      "status": "posted",
+      "stats": {"likes": 16, "comments": 2}
+    },
+    {
+      "slug": "alternatives_how_are_you",
+      "topic": "Alternatives to How are you?",
+      "format": "phrase_list",
+      "keywords": ["how are you"],
+      "status": "posted",
+      "stats": {"likes": 50, "comments": 6}
+    },
+    {
+      "slug": "alternatives_ok",
+      "topic": "Alternatives to OK",
+      "format": "phrase_list",
+      "keywords": ["só \"ok\"", "sounds good", "fair enough", "no worries"],
+      "status": "posted",
+      "stats": {"likes": 4, "comments": 0}
+    },
+    {
+      "slug": "alternatives_bye",
+      "topic": "Alternatives to Bye",
+      "format": "phrase_list",
+      "keywords": ["só \"bye\"", "see you later", "catch you later", "have a good one"],
+      "status": "queued"
+    },
+    {
+      "slug": "alternatives_very_good",
+      "topic": "Alternatives to Very good",
+      "format": "phrase_list",
+      "keywords": ["very good", "nailed it", "way to go"],
+      "status": "queued"
+    },
+    {
+      "slug": "alternatives_i_dont_know",
+      "topic": "Alternatives to I don't know",
+      "format": "phrase_list",
+      "keywords": ["i don't know", "no clue", "beats me"],
+      "status": "queued"
+    },
+    {
+      "slug": "alternatives_yes",
+      "topic": "Alternatives to Yes",
+      "format": "phrase_list",
+      "keywords": ["só \"yes\"", "you bet", "definitely"],
+      "status": "queued"
+    },
+    {
+      "slug": "alternatives_im_sorry",
+      "topic": "Alternatives to I'm sorry",
+      "format": "phrase_list",
+      "keywords": ["i'm sorry", "my bad", "my apologies"],
+      "status": "posted"
+    },
+    {
+      "slug": "thanksgiving_thanks_phrases",
+      "topic": "Thanksgiving thanks phrases",
+      "format": "phrase_list",
+      "keywords": ["thanksgiving", "grateful", "thankful"],
+      "status": "posted",
+      "stats": {"likes": 23, "comments": 3}
+    },
+    {
+      "slug": "black_friday_shopping_phrases",
+      "topic": "Black Friday shopping phrases",
+      "format": "phrase_list",
+      "keywords": ["black friday", "shopping"],
+      "status": "posted"
+    },
+    {
+      "slug": "three_brazilian_mistakes_age_hunger_cold",
+      "topic": "3 common Brazilian mistakes (I have 30 years / I'm with hunger / I'm with cold)",
+      "format": "reveal",
+      "keywords": ["i have 30 years", "i'm with hunger", "i'm with cold"],
+      "status": "queued"
+    },
+    {
+      "slug": "say_vs_tell_quiz",
+      "topic": "Say vs tell quiz",
+      "format": "quiz",
+      "keywords": ["say ou tell", "say vs tell"],
+      "status": "queued"
+    },
+    {
+      "slug": "in_vs_on_time_quiz",
+      "topic": "In vs on (time words) quiz",
+      "format": "quiz",
+      "keywords": ["in ou on", "in vs on", "christmas day"],
+      "status": "queued"
+    }
+  ]
+}

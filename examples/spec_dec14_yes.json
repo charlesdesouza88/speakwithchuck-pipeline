@@ -1,0 +1,9 @@
+{"dec14_yes": [
+ {"type":"hook","args":["Pare de dizer só \"Yes\"","Yes"],"dur":2.6},
+ {"type":"phrase","args":["Sure!","claro",null],"dur":3.2},
+ {"type":"phrase","args":["Absolutely!","com certeza",null],"dur":3.2},
+ {"type":"phrase","args":["Of course!","é claro",null],"dur":3.2},
+ {"type":"phrase","args":["Definitely!","sem dúvida",null],"dur":3.2},
+ {"type":"phrase","args":["You bet!","pode apostar","bem informal"],"dur":3.2},
+ {"type":"end","args":["Salva pra não esquecer!","Uma frase nova por dia"],"dur":3.0}
+]}

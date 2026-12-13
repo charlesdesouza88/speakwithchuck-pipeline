@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.env
+out/
+thumbs/
+work/
+*.mp4
+*.wav
+!examples/*.png
+!kit/assets/face.png
+.DS_Store
