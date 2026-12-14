@@ -35,6 +35,46 @@ DEFAULT_AVATAR_FRAME = KIT_DIR / "assets" / "avatar_full.png"
 DEFAULT_OMNI_MODEL = "gemini-omni-1.2-flash"
 
 
+def render_hook_overlay_png(
+    hook_text: str,
+    out_png: Path,
+    *,
+    highlight: str | None = None,
+) -> Path:
+    """Render a transparent 1080x1920 RGBA hook-caption sticker overlay for muted scrollers.
+
+    Placed in the lower-third safe zone (y ~ 1390-1540): completely below Chuck's face
+    and well above Instagram/TikTok's bottom UI caption rail (y > 1650).
+    """
+    import sys
+
+    kit_str = str(KIT_DIR)
+    if kit_str not in sys.path:
+        sys.path.insert(0, kit_str)
+    from render2 import H, INK, W, WHITE, YEL, card_sprite, pill_sprite, put
+    from thumb import title_sprite
+
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    clean_text = hook_text.strip()
+    spr = None
+    for size in (72, 64, 56, 48):
+        spr = title_sprite(clean_text, size, highlight, maxw=780, weight="Black")
+        if spr.height <= 230 and spr.width <= 840:
+            break
+    assert spr is not None
+    cw = max(spr.width + 56, 580)
+    ch = spr.height + 44
+    card = card_sprite(cw, ch, WHITE, INK, r=36, bw=7, sh=14)
+    cy = 1440
+    put(canvas, card, W / 2, cy, 1.0, -1.5)
+    put(canvas, spr, W / 2 - 4, cy - 4, 1.0, -1.5)
+    put(canvas, pill_sprite("@speakwithchuck", 32, YEL, INK, "Bold"), W / 2, cy - ch / 2 - 8, 1.0, 2.0)
+
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(out_png)
+    return out_png
+
+
 @dataclass(frozen=True)
 class AudioCleanStats:
     raw_speech_db: float
@@ -303,9 +343,11 @@ def assemble_avatar_reel(
     thumb_png: Path,
     out_cover_mp4: Path,
     work_dir: Path,
+    hook_caption: str | None = None,
+    hook_highlight: str | None = None,
     max_total_seconds: float = 39.8,
 ) -> AvatarAssemblyResult:
-    """Clean avatar intro audio, stitch onto rendered body MP4, and bake the 4-frame cover."""
+    """Clean avatar intro audio, optionally burn bold hook caption, stitch onto body, bake cover."""
     work_dir.mkdir(parents=True, exist_ok=True)
     raw_wav = work_dir / "avatar_raw.wav"
     clean_wav = work_dir / "avatar_clean.wav"
@@ -349,44 +391,92 @@ def assemble_avatar_reel(
     allowed_intro = max(3.0, min(avatar_probe.duration, max_total_seconds - body_probe.duration - 0.14))
     fade_out_start = max(0.2, allowed_intro - 0.08)
 
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-y",
-            "-loglevel",
-            "error",
-            "-i",
-            str(avatar_mp4),
-            "-i",
-            str(clean_wav),
-            "-map",
-            "0:v:0",
-            "-map",
-            "1:a:0",
-            "-vf",
-            "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p,setsar=1",
-            "-af",
-            f"afade=t=in:st=0:d=0.04,afade=t=out:st={fade_out_start:.2f}:d=0.08,aresample=44100",
-            "-c:v",
-            "libx264",
-            "-preset",
-            "veryfast",
-            "-crf",
-            "18",
-            "-c:a",
-            "aac",
-            "-b:a",
-            "192k",
-            "-ar",
-            "44100",
-            "-ac",
-            "1",
-            "-t",
-            f"{allowed_intro:.3f}",
-            str(avatar_clean_mp4),
-        ],
-        check=True,
-    )
+    if hook_caption and hook_caption.strip():
+        overlay_png = render_hook_overlay_png(
+            hook_caption,
+            work_dir / "avatar_hook_overlay.png",
+            highlight=hook_highlight,
+        )
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                str(avatar_mp4),
+                "-i",
+                str(clean_wav),
+                "-i",
+                str(overlay_png),
+                "-filter_complex",
+                "[0:v]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,setsar=1[bg];"
+                "[bg][2:v]overlay=0:0:shortest=0,format=yuv420p[v]",
+                "-map",
+                "[v]",
+                "-map",
+                "1:a:0",
+                "-af",
+                f"afade=t=in:st=0:d=0.04,afade=t=out:st={fade_out_start:.2f}:d=0.08,aresample=44100",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "18",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-ar",
+                "44100",
+                "-ac",
+                "1",
+                "-t",
+                f"{allowed_intro:.3f}",
+                str(avatar_clean_mp4),
+            ],
+            check=True,
+        )
+    else:
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-y",
+                "-loglevel",
+                "error",
+                "-i",
+                str(avatar_mp4),
+                "-i",
+                str(clean_wav),
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
+                "-vf",
+                "scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,fps=30,format=yuv420p,setsar=1",
+                "-af",
+                f"afade=t=in:st=0:d=0.04,afade=t=out:st={fade_out_start:.2f}:d=0.08,aresample=44100",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "18",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-ar",
+                "44100",
+                "-ac",
+                "1",
+                "-t",
+                f"{allowed_intro:.3f}",
+                str(avatar_clean_mp4),
+            ],
+            check=True,
+        )
 
     build_eye_contact_sheet(avatar_clean_mp4, eye_sheet, work_dir)
 

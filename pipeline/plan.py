@@ -776,6 +776,29 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
     raise RuntimeError(f"Unsupported LLM_PROVIDER: {provider!r}")
 
 
+def seasonal_theme_hint(target_date: date) -> str:
+    """Return timely seasonal/real-life topic cues based on target_date (boosting reach like Thanksgiving)."""
+    m, d = target_date.month, target_date.day
+    if m == 12 and d <= 25:
+        return (
+            "Late December / Holiday travel & Christmas season: prioritize timely travel/airport, "
+            "year-end celebration, family dinner, or high-performing 'Pare de dizer só...' swaps."
+        )
+    if (m == 12 and d >= 26) or (m == 1 and d <= 15):
+        return (
+            "New Year & Vacation season: prioritize New Year's resolutions, vacation/travel English, "
+            "back-to-work greetings, and 'Pare de dizer só...' conversational swaps."
+        )
+    if m == 2:
+        return "February / Carnival & travel season: prioritize social small-talk, travel, and 'Pare de dizer só...' swaps."
+    if m == 11:
+        return "November / Thanksgiving & Black Friday season: prioritize gratitude, shopping, and 'Pare de dizer só...' swaps."
+    return (
+        "Everyday conversational English: prioritize 'Pare de dizer só...' native swaps, "
+        "work/travel survival phrases, and quick-hit quizzes."
+    )
+
+
 def _generate_reel_via_llm(
     *,
     target_date: date,
@@ -797,6 +820,14 @@ def _generate_reel_via_llm(
             "slot": slot,
             "required_format": desired_format,
             "performance_context": perf_summary,
+            "growth_strategy": {
+                "top_winners": (
+                    "'Pare de dizer só...' everyday conversational phrase swaps (How are you = 50 likes/6 comments) "
+                    "and timely seasonal packs (Thanksgiving = 23 likes/3 comments) outperform generic grammar by 2-4x."
+                ),
+                "seasonal_hint": seasonal_theme_hint(target_date),
+                "target_pacing": "Aim for 17-24 seconds of spec time (~20-28s rendered at 0.85 speed) for stronger loop and completion rates.",
+            },
             "topics_already_used_DO_NOT_REPEAT": avoid_topics,
             "rules": {
                 "scene_types": {

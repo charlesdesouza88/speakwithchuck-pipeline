@@ -157,6 +157,14 @@ python -m pipeline schedule \
   --slot 12:00 \
   --video-url https://your-cdn/reels/dec14_yes_cover.mp4 \
   --caption-file caption.txt
+
+# Bonus: 1-command avatar intro polish (buzz cleanup + muted-viewer hook pill + stitch + cover + QA)
+python -m pipeline polish-avatar \
+  --intro my_avatar_intro.mp4 \
+  --spec examples/spec_superlatives_quiz.json \
+  --title "Superlativos em inglês: Teste rápido" \
+  --highlight "Superlativos" \
+  --color 2
 ```
 
 ---

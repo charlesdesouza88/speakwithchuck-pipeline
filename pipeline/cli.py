@@ -215,6 +215,84 @@ def _cmd_host(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_polish_avatar(args: argparse.Namespace) -> int:
+    """1-command CLI: clean avatar audio, burn muted-viewer hook pill, stitch body, bake cover, QA."""
+    paths = PipelinePaths()
+    paths.ensure_dirs()
+    intro_path = Path(args.intro)
+    if not intro_path.is_file():
+        raise FileNotFoundError(f"Avatar intro clip not found: {intro_path}")
+
+    reel_name = args.name or intro_path.stem
+    work_dir = paths.work_dir / f"polish_{reel_name}"
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    if args.body:
+        body_mp4 = Path(args.body)
+    elif args.spec:
+        spec_path = Path(args.spec)
+        spec_data = json.loads(spec_path.read_text(encoding="utf-8"))
+        reel_name = args.name or next(iter(spec_data.keys()))
+        body_mp4 = render_spec_video(spec_path, reel_name, work_dir)
+    else:
+        raise ValueError("Provide either --body <video.mp4> or --spec <spec.json>.")
+
+    if args.thumb:
+        thumb_png = Path(args.thumb)
+    elif args.title:
+        thumb_png = render_thumbnail(
+            title=args.title,
+            highlight=None if args.highlight == "-" else args.highlight,
+            out_png=paths.thumbs_dir / f"{reel_name}_avatar.png",
+            color=args.color,
+            out_dir=paths.out_dir,
+        )
+    else:
+        raise ValueError("Provide either --thumb <thumb.png> or --title '...'.")
+
+    out_cover = Path(args.out) if args.out else (paths.out_dir / f"{reel_name}_avatar_cover.mp4")
+    hook_caption = None if args.no_hook_caption else (args.hook_caption or args.title)
+    hook_highlight = None if args.highlight == "-" else args.highlight
+
+    assembled = assemble_avatar_reel(
+        avatar_mp4=intro_path,
+        body_mp4=body_mp4,
+        thumb_png=thumb_png,
+        out_cover_mp4=out_cover,
+        work_dir=work_dir,
+        hook_caption=hook_caption,
+        hook_highlight=hook_highlight,
+    )
+    qa_result = run_qa(
+        video_path=assembled.cover_mp4,
+        thumb_path=thumb_png,
+        work_dir=work_dir / "qa",
+        run_vision=not args.no_vision,
+    )
+    print(
+        json.dumps(
+            {
+                "cover_mp4": str(assembled.cover_mp4),
+                "thumbnail_png": str(thumb_png),
+                "eye_contact_sheet": str(assembled.eye_contact_sheet_png),
+                "qa_contact_sheet": str(qa_result.contact_sheet_path),
+                "qa_passed": qa_result.passed,
+                "qa_summary": qa_result.summary,
+                "hook_caption_burned": hook_caption,
+                "audio_stats": {
+                    "raw_snr_db": assembled.audio_stats.raw_snr_db,
+                    "clean_snr_db": assembled.audio_stats.clean_snr_db,
+                    "raw_pause_db": assembled.audio_stats.raw_pause_db,
+                    "clean_pause_db": assembled.audio_stats.clean_pause_db,
+                },
+            },
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    return 0 if qa_result.passed else 1
+
+
 def _cmd_avatar_reel(args: argparse.Namespace) -> int:
     paths = PipelinePaths()
     paths.ensure_dirs()
@@ -249,14 +327,18 @@ def _cmd_avatar_reel(args: argparse.Namespace) -> int:
             language_note=args.language,
         )
 
-    # 3. Clean audio + stitch + bake 4-frame cover
+    # 3. Clean audio + burn bold hook caption (default: thumbnail title) + stitch + bake cover
     out_cover = paths.out_dir / f"{reel_name}_avatar_cover.mp4"
+    hook_caption = None if args.no_hook_caption else (args.hook_caption or args.title)
+    hook_highlight = None if args.highlight == "-" else args.highlight
     assembled = assemble_avatar_reel(
         avatar_mp4=avatar_mp4,
         body_mp4=body_mp4,
         thumb_png=thumb_png,
         out_cover_mp4=out_cover,
         work_dir=work_dir,
+        hook_caption=hook_caption,
+        hook_highlight=hook_highlight,
     )
 
     # 4. Run full QA
@@ -375,6 +457,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_hst.add_argument("--dry-run", action="store_true")
     p_hst.set_defaults(func=_cmd_host)
 
+    # polish-avatar (1-command local audio denoise + hook caption + stitch + cover bake + QA)
+    p_pol = sub.add_parser(
+        "polish-avatar",
+        help="Clean buzz from a filmed avatar clip, burn muted-viewer hook pill, stitch onto body, bake cover, and QA",
+    )
+    p_pol.add_argument("--intro", required=True, help="Filmed avatar intro MP4/MOV")
+    p_pol.add_argument("--body", default=None, help="Already-rendered motion-graphics body MP4")
+    p_pol.add_argument("--spec", default=None, help="Or render body directly from spec JSON")
+    p_pol.add_argument("--thumb", default=None, help="Existing thumbnail PNG")
+    p_pol.add_argument("--title", default=None, help="Thumbnail title (also default burned hook caption)")
+    p_pol.add_argument("--highlight", default="-", help="Highlight word(s) for thumbnail and hook pill")
+    p_pol.add_argument("--color", type=int, default=2, help="Thumbnail color 0-5 (when rendering thumb)")
+    p_pol.add_argument("--name", default=None, help="Output base name")
+    p_pol.add_argument("--out", default=None, help="Output _cover.mp4 path")
+    p_pol.add_argument("--hook-caption", default=None, help="Override burned hook caption text")
+    p_pol.add_argument("--no-hook-caption", action="store_true", help="Skip burning hook caption pill")
+    p_pol.add_argument("--no-vision", action="store_true")
+    p_pol.set_defaults(func=_cmd_polish_avatar)
+
     # avatar-reel
     p_av = sub.add_parser(
         "avatar-reel",
@@ -391,6 +492,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_av.add_argument("--duration", type=int, default=6, help="Avatar clip duration in seconds (3-15)")
     p_av.add_argument("--resolution", default="1080p", choices=["720p", "1080p"])
     p_av.add_argument("--language", default="American English", help="Voice/language description")
+    p_av.add_argument("--hook-caption", default=None, help="Bold hook caption burned onto avatar intro (defaults to --title)")
+    p_av.add_argument("--no-hook-caption", action="store_true", help="Disable burned hook caption on avatar intro")
     p_av.add_argument("--no-vision", action="store_true")
     p_av.set_defaults(func=_cmd_avatar_reel)
 

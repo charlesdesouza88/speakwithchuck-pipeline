@@ -27,6 +27,10 @@ on:
         description: "Avatar intro duration in seconds (3-10)"
         required: false
         default: "6"
+      hook_caption:
+        description: "Bold muted-viewer hook caption burned onto avatar intro (defaults to title)"
+        required: false
+        default: ""
 
 jobs:
   generate-avatar-reel:
@@ -64,13 +68,19 @@ jobs:
 
       - name: Generate avatar intro, clean audio, assemble Reel, and QA
         run: |
-          python -m pipeline avatar-reel \
-            --spec "${{ inputs.spec_path }}" \
-            --title "${{ inputs.title }}" \
-            --highlight "${{ inputs.highlight }}" \
-            --color "${{ inputs.color }}" \
-            --spoken-lines "${{ inputs.spoken_lines }}" \
-            --duration "${{ inputs.duration }}"
+          ARGS=(
+            "avatar-reel"
+            "--spec" "${{ inputs.spec_path }}"
+            "--title" "${{ inputs.title }}"
+            "--highlight" "${{ inputs.highlight }}"
+            "--color" "${{ inputs.color }}"
+            "--spoken-lines" "${{ inputs.spoken_lines }}"
+            "--duration" "${{ inputs.duration }}"
+          )
+          if [ -n "${{ inputs.hook_caption }}" ]; then
+            ARGS+=("--hook-caption" "${{ inputs.hook_caption }}")
+          fi
+          python -m pipeline "${ARGS[@]}"
 
       - name: Upload finished Reel, eye-contact sheet, QA sheet, and audio checks
         if: always()

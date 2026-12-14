@@ -346,3 +346,46 @@ def test_notify_skips_when_empty_and_formats_when_nonempty() -> None:
     assert "Approve them in Buffer → Drafts." in msg
     assert "2026-12-15 12:00 (IG)" in msg
     assert "2026-12-15 19:00 (IG + TikTok)" in msg
+
+
+def test_hook_overlay_and_seasonal_hints_and_polish_cli(tmp_path: Path) -> None:
+    from PIL import Image
+
+    from pipeline.avatar import render_hook_overlay_png
+    from pipeline.cli import build_parser
+    from pipeline.plan import seasonal_theme_hint
+
+    overlay = render_hook_overlay_png(
+        "Superlativos em inglês: Teste rápido",
+        tmp_path / "overlay.png",
+        highlight="Superlativos",
+    )
+    im = Image.open(overlay)
+    assert im.size == (1080, 1920)
+    assert im.mode == "RGBA"
+    # Verify upper face zone is transparent while lower-third safe zone has opaque pixels
+    assert im.getpixel((540, 600))[3] == 0
+    assert im.getpixel((540, 1440))[3] > 200
+
+    assert "Holiday" in seasonal_theme_hint(date(2026, 12, 16))
+    assert "New Year" in seasonal_theme_hint(date(2026, 12, 29))
+
+    parser = build_parser()
+    parsed = parser.parse_args(
+        [
+            "polish-avatar",
+            "--intro",
+            "intro.mp4",
+            "--body",
+            "body.mp4",
+            "--thumb",
+            "thumb.png",
+            "--hook-caption",
+            "MAKE ou DO? Teste rápido",
+            "--highlight",
+            "MAKE DO?",
+        ]
+    )
+    assert parsed.command == "polish-avatar"
+    assert parsed.hook_caption == "MAKE ou DO? Teste rápido"
+    assert parsed.no_hook_caption is False
