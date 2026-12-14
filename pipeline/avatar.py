@@ -281,7 +281,7 @@ def generate_avatar_intro(
     img_mime = getattr(uploaded, "mime_type", None) or "image/png"
 
     prompt = build_avatar_prompt(spoken_lines, language_note=language_note)
-    logger.info("Calling %s (duration=%ds, resolution=%s, 9:16)...", model, duration, resolution)
+    logger.info("Calling %s (duration=%ds, resolution=%s, 9:16, background=True)...", model, duration, resolution)
     interaction = client.interactions.create(
         model=model,
         input=[
@@ -295,11 +295,30 @@ def generate_avatar_intro(
             "resolution": resolution,
             "duration": f"{int(duration)}s",
         },
+        background=True,
     )
+
+    interaction_id = getattr(interaction, "id", None)
+    status = str(getattr(interaction, "status", "") or "").lower()
+    logger.info("Gemini Omni interaction started: id=%s status=%s", interaction_id, status)
+
+    deadline = time.monotonic() + timeout
+    while status in ("", "queued", "in_progress", "running", "pending"):
+        if time.monotonic() > deadline:
+            raise TimeoutError(
+                f"Gemini Omni interaction {interaction_id} timed out after {timeout}s (last status={status})."
+            )
+        time.sleep(10)
+        interaction = client.interactions.get(id=interaction_id)
+        status = str(getattr(interaction, "status", "") or "").lower()
+        logger.info("Gemini Omni polling id=%s status=%s", interaction_id, status)
+
+    if status not in ("completed", "succeeded", "done"):
+        raise RuntimeError(f"Gemini Omni interaction {interaction_id} ended with status={status}: {interaction}")
 
     output_video = getattr(interaction, "output_video", None)
     if not output_video or not getattr(output_video, "uri", None):
-        raise RuntimeError(f"Gemini Omni returned no output_video (interaction_id={getattr(interaction, 'id', None)}).")
+        raise RuntimeError(f"Gemini Omni returned no output_video (interaction_id={interaction_id}).")
 
     video_bytes = client.files.download(file=output_video.uri)
     out_mp4.parent.mkdir(parents=True, exist_ok=True)

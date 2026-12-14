@@ -96,9 +96,17 @@ def _send_email(
 
 
 def _send_telegram(body: str, attachments: list[Path]) -> dict[str, Any]:
-    token = os.environ["TELEGRAM_BOT_TOKEN"]
-    chat_id = os.environ["TELEGRAM_CHAT_ID"]
+    token = env_str("TELEGRAM_BOT_TOKEN")
+    chat_id = env_str("TELEGRAM_CHAT_ID")
     base = f"https://api.telegram.org/bot{token}"
+
+    def _raise_with_detail(resp: requests.Response) -> None:
+        if resp.status_code >= 400:
+            try:
+                detail = resp.json().get("description") or resp.text
+            except ValueError:
+                detail = resp.text
+            raise RuntimeError(f"Telegram API HTTP {resp.status_code}: {detail}")
 
     def _send_text() -> dict[str, Any]:
         resp = requests.post(
@@ -106,7 +114,7 @@ def _send_telegram(body: str, attachments: list[Path]) -> dict[str, Any]:
             json={"chat_id": chat_id, "text": body},
             timeout=20,
         )
-        resp.raise_for_status()
+        _raise_with_detail(resp)
         return resp.json()
 
     retry_twice(_send_text, label="notify.telegram.message")
@@ -123,7 +131,7 @@ def _send_telegram(body: str, attachments: list[Path]) -> dict[str, Any]:
                     files={"photo": (p.name, fh, "image/png")},
                     timeout=30,
                 )
-            resp.raise_for_status()
+            _raise_with_detail(resp)
 
         retry_twice(_send_one, label="notify.telegram.photo")
     elif len(valid_files) > 1:
@@ -144,7 +152,7 @@ def _send_telegram(body: str, attachments: list[Path]) -> dict[str, Any]:
                     files=files,
                     timeout=45,
                 )
-                resp.raise_for_status()
+                _raise_with_detail(resp)
             finally:
                 for fh in handles:
                     fh.close()

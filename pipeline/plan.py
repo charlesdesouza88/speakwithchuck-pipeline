@@ -686,12 +686,22 @@ def _extract_json_object(raw: str) -> dict[str, Any]:
     return json.loads(text[start : end + 1])
 
 
-def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[str, Any]:
-    """Call the configured LLM provider and return parsed JSON. Max 2 attempts."""
-    provider = _detect_llm_provider()
-    if not provider:
-        raise RuntimeError("No LLM API key set (GEMINI_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY).")
+def _available_llm_providers() -> list[str]:
+    forced = env_str("LLM_PROVIDER").lower()
+    order: list[str] = []
+    if forced:
+        order.append(forced)
+    for name, key in (
+        ("gemini", "GEMINI_API_KEY"),
+        ("anthropic", "ANTHROPIC_API_KEY"),
+        ("openai", "OPENAI_API_KEY"),
+    ):
+        if env_str(key) and name not in order:
+            order.append(name)
+    return order
 
+
+def _call_single_llm_provider(provider: str, system_prompt: str, user_prompt: str, *, label: str) -> dict[str, Any]:
     if provider == "gemini":
         api_key = env_str("GEMINI_API_KEY")
         model = env_str("LLM_MODEL", "gemini-3.8-flash")
@@ -709,7 +719,7 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
                         "responseMimeType": "application/json",
                     },
                 },
-                timeout=45,
+                timeout=90,
             )
             resp.raise_for_status()
             data = resp.json()
@@ -720,7 +730,7 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
 
     if provider == "anthropic":
         api_key = env_str("ANTHROPIC_API_KEY")
-        model = env_str("LLM_MODEL", "claude-sonnet-5-5")
+        model = env_str("LLM_MODEL", "claude-sonnet-5-5") if env_str("LLM_PROVIDER").lower() == "anthropic" else "claude-sonnet-5-5"
 
         def _do_anthropic() -> dict[str, Any]:
             resp = requests.post(
@@ -736,18 +746,18 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
                     "system": system_prompt,
                     "messages": [{"role": "user", "content": user_prompt}],
                 },
-                timeout=45,
+                timeout=90,
             )
             resp.raise_for_status()
             data = resp.json()
             text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
             return _extract_json_object(text)
 
-        return retry_twice(_do_anthropic, label=label)
+        return retry_twice(_do_anthropic, label=f"{label}.anthropic")
 
     if provider == "openai":
         api_key = env_str("OPENAI_API_KEY")
-        model = env_str("LLM_MODEL", "gpt-4o-mini")
+        model = env_str("LLM_MODEL", "gpt-4o-mini") if env_str("LLM_PROVIDER").lower() == "openai" else "gpt-4o-mini"
 
         def _do_openai() -> dict[str, Any]:
             resp = requests.post(
@@ -764,16 +774,39 @@ def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[s
                         {"role": "user", "content": user_prompt},
                     ],
                 },
-                timeout=45,
+                timeout=90,
             )
             resp.raise_for_status()
             data = resp.json()
             text = data["choices"][0]["message"]["content"]
             return _extract_json_object(text)
 
-        return retry_twice(_do_openai, label=label)
+        return retry_twice(_do_openai, label=f"{label}.openai")
 
     raise RuntimeError(f"Unsupported LLM_PROVIDER: {provider!r}")
+
+
+def call_llm_json(system_prompt: str, user_prompt: str, *, label: str) -> dict[str, Any]:
+    """Call configured LLM provider with automatic fallback to backup provider on outage."""
+    providers = _available_llm_providers()
+    if not providers:
+        raise RuntimeError("No LLM API key set (GEMINI_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY).")
+
+    last_exc: Exception | None = None
+    for idx, provider in enumerate(providers):
+        try:
+            return _call_single_llm_provider(provider, system_prompt, user_prompt, label=label)
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            if idx + 1 < len(providers):
+                logger.warning(
+                    "LLM provider '%s' failed (%s); falling back to '%s'.",
+                    provider,
+                    exc,
+                    providers[idx + 1],
+                )
+    assert last_exc is not None
+    raise last_exc
 
 
 def seasonal_theme_hint(target_date: date) -> str:
